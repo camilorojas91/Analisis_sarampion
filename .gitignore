@@ -1,0 +1,18 @@
+# R
+.Rhistory
+.RData
+.Ruserdata
+*.Rproj.user/
+*.Rproj.user*
+*.rds
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Shiny
+*.log
+shinyapps/
