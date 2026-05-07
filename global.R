@@ -2,20 +2,31 @@
 # Global: paquetes, constantes, traducciones y preprocesamiento
 # =========================================================
 
+# ==============================================================================
+# 1. DECLARACIÓN EXPLÍCITA PARA SHINYAPPS.IO (No borrar)
+# ==============================================================================
+# Estas líneas permiten que el servidor identifique e instale las dependencias.
+library(shiny)
+library(bslib)
+library(tidyverse)
+library(readxl)
+library(janitor)
+library(DT)
+library(plotly)
+library(leaflet)
+library(sf)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(scales)
+library(htmltools)
+
+# ==============================================================================
+# 2. VALIDACIÓN DE SEGURIDAD (Opcional, pero recomendada para local)
+# ==============================================================================
 required_packages <- c(
-  "shiny",
-  "bslib",
-  "tidyverse",
-  "readxl",
-  "janitor",
-  "DT",
-  "plotly",
-  "leaflet",
-  "sf",
-  "rnaturalearth",
-  "rnaturalearthdata",
-  "scales",
-  "htmltools"
+  "shiny", "bslib", "tidyverse", "readxl", "janitor", "DT",
+  "plotly", "leaflet", "sf", "rnaturalearth", "rnaturalearthdata",
+  "scales", "htmltools"
 )
 
 missing_packages <- required_packages[
@@ -32,8 +43,6 @@ if (length(missing_packages) > 0) {
     call. = FALSE
   )
 }
-
-invisible(lapply(required_packages, library, character.only = TRUE))
 
 source(file.path("R", "preprocess.R"), encoding = "UTF-8")
 
@@ -65,6 +74,8 @@ app_i18n <- list(
     filter_year_label = "Ano",
     filter_country_label = "Pais",
     filter_country_placeholder = "Todos los paises",
+    filter_source_label = "Fuente semanal",
+    filter_source_placeholder = "Todas las fuentes",
     filter_week_label = "Rango de semana epidemiologica",
     method_title = "Nota metodologica",
     method_note = paste(
@@ -157,6 +168,8 @@ app_i18n <- list(
     dt_last = "Ultimo",
     table_country = "Pais",
     table_year = "Ano",
+    table_source = "Fuente semanal",
+    table_last_notified_ew = "Ultima SE con notificacion",
     table_iso3 = "ISO3",
     table_annual_cases = "Casos anuales reportados",
     table_reported_deaths = "Muertes reportadas",
@@ -180,6 +193,8 @@ app_i18n <- list(
     filter_year_label = "Year",
     filter_country_label = "Country",
     filter_country_placeholder = "All countries",
+    filter_source_label = "Weekly source",
+    filter_source_placeholder = "All sources",
     filter_week_label = "Epidemiological week range",
     method_title = "Methodological note",
     method_note = paste(
@@ -271,6 +286,8 @@ app_i18n <- list(
     dt_last = "Last",
     table_country = "Country",
     table_year = "Year",
+    table_source = "Weekly source",
+    table_last_notified_ew = "Last notified epi week",
     table_iso3 = "ISO3",
     table_annual_cases = "Reported annual cases",
     table_reported_deaths = "Reported deaths",

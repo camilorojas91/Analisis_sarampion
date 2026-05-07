@@ -90,6 +90,7 @@ weekly_aliases <- list(
   year = c("year", "data_year", "report_year", "anio", "ano"),
   ew = c("ew", "epi_week", "epiweek", "epidemiological_week", "week", "semana_epidemiologica"),
   cases = c("cases", "case", "total_cases", "reported_cases"),
+  source = c("source", "origen", "data_source", "fuente", "source_name"),
   latitude = c("latitude", "lat", "y"),
   longitude = c("longitude", "long", "lon", "lng", "x")
 )
@@ -141,6 +142,7 @@ harmonize_weekly_data <- function(raw_data) {
     year = pick_column(clean_data, weekly_aliases$year, "año"),
     ew = pick_column(clean_data, weekly_aliases$ew, "semana epidemiológica"),
     cases = pick_column(clean_data, weekly_aliases$cases, "casos semanales"),
+    source = pick_column(clean_data, weekly_aliases$source, "fuente semanal", required = FALSE),
     latitude = pick_column(clean_data, weekly_aliases$latitude, "latitud", required = FALSE),
     longitude = pick_column(clean_data, weekly_aliases$longitude, "longitud", required = FALSE)
   )
@@ -151,6 +153,7 @@ harmonize_weekly_data <- function(raw_data) {
     year = parse_numeric_safe(clean_data[[column_map$year]]) |> as.integer(),
     ew = parse_numeric_safe(clean_data[[column_map$ew]]) |> as.integer(),
     weekly_cases = parse_numeric_safe(clean_data[[column_map$cases]]),
+    source = if (!is.na(column_map$source)) normalize_character(clean_data[[column_map$source]]) else NA_character_,
     latitude = if (!is.na(column_map$latitude)) parse_numeric_safe(clean_data[[column_map$latitude]]) else NA_real_,
     longitude = if (!is.na(column_map$longitude)) parse_numeric_safe(clean_data[[column_map$longitude]]) else NA_real_
   ) |>

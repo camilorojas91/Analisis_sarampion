@@ -2,6 +2,48 @@
 # Server: logica reactiva, salidas y descargas
 # =========================================================
 
+# ==============================================================================
+# 1. DECLARACIÓN EXPLÍCITA PARA SHINYAPPS.IO (No borrar)
+# ==============================================================================
+# Estas líneas permiten que el servidor identifique e instale las dependencias.
+library(shiny)
+library(bslib)
+library(tidyverse)
+library(readxl)
+library(janitor)
+library(DT)
+library(plotly)
+library(leaflet)
+library(sf)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(scales)
+library(htmltools)
+
+# ==============================================================================
+# 2. VALIDACIÓN DE SEGURIDAD (Opcional, pero recomendada para local)
+# ==============================================================================
+required_packages <- c(
+  "shiny", "bslib", "tidyverse", "readxl", "janitor", "DT",
+  "plotly", "leaflet", "sf", "rnaturalearth", "rnaturalearthdata",
+  "scales", "htmltools"
+)
+
+missing_packages <- required_packages[
+  !vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)
+]
+
+if (length(missing_packages) > 0) {
+  stop(
+    paste0(
+      "Faltan paquetes requeridos: ",
+      paste(missing_packages, collapse = ", "),
+      ". Instalalos antes de ejecutar la app."
+    ),
+    call. = FALSE
+  )
+}
+
 server <- function(input, output, session) {
 
   current_language <- shiny::reactive({
@@ -60,6 +102,34 @@ server <- function(input, output, session) {
       dplyr::filter(country %in% input$countries)
   })
 
+  source_choices <- shiny::reactive({
+    validate_app_data()
+
+    app_data$weekly_data |>
+      dplyr::filter(year %in% selected_years()) |>
+      dplyr::pull(source) |>
+      unique() |>
+      na.omit() |>
+      sort()
+  })
+
+  selected_sources <- shiny::reactive({
+    validate_app_data()
+
+    sources <- source_choices()
+    if (length(sources) == 0) {
+      return(character(0))
+    }
+
+    selected <- input$sources %||% sources
+    selected <- intersect(selected, sources)
+    if (length(selected) == 0) {
+      selected <- sources
+    }
+
+    selected
+  })
+
   observed_weekly_data <- shiny::reactive({
     validate_app_data()
 
@@ -70,7 +140,8 @@ server <- function(input, output, session) {
     }
 
     app_data$weekly_data |>
-      dplyr::semi_join(selected_catalog, by = c("year", "iso3"))
+      dplyr::semi_join(selected_catalog, by = c("year", "iso3")) |>
+      dplyr::filter(source %in% selected_sources())
   })
 
   selected_max_week <- shiny::reactive({
@@ -148,10 +219,10 @@ server <- function(input, output, session) {
 
     selected_catalog <- selected_country_catalog()
     if (nrow(selected_catalog) == 0) {
-      return(app_data$consistency_table[0, ])
+      return(source_filtered_consistency_table()[0, ])
     }
 
-    app_data$consistency_table |>
+    source_filtered_consistency_table() |>
       dplyr::semi_join(selected_catalog, by = c("year", "iso3")) |>
       dplyr::arrange(dplyr::desc(year), dplyr::desc(annual_cases), country)
   })
@@ -173,6 +244,71 @@ server <- function(input, output, session) {
       dplyr::select(country, iso3, year, ew, weekly_cases, state_report)
   })
 
+  source_filtered_weekly_summary <- shiny::reactive({
+    validate_app_data()
+
+    observed_weekly_data() |>
+      dplyr::group_by(year, iso3) |>
+      dplyr::summarise(
+        country_weekly = dplyr::first(country),
+        source = if (any(!is.na(source))) {
+          paste(sort(unique(source[!is.na(source)])), collapse = "; ")
+        } else {
+          NA_character_
+        },
+        week_max_available = max(ew, na.rm = TRUE),
+        weekly_sum_available = sum(weekly_cases, na.rm = TRUE),
+        last_notified_ew = if (any(weekly_cases > 0, na.rm = TRUE)) {
+          max(ew[weekly_cases > 0], na.rm = TRUE)
+        } else {
+          NA_integer_
+        },
+        .groups = "drop"
+      )
+  })
+
+  source_filtered_consistency_table <- shiny::reactive({
+    validate_app_data()
+    selected_catalog <- selected_country_catalog()
+
+    annual_summary <- app_data$annual_data |>
+      dplyr::semi_join(selected_catalog, by = c("year", "iso3")) |>
+      dplyr::group_by(year, iso3) |>
+      dplyr::summarise(
+        country_annual = dplyr::first(country),
+        annual_cases = dplyr::first(annual_cases),
+        reported_deaths = dplyr::first(reported_deaths),
+        latitude = dplyr::first(latitude),
+        longitude = dplyr::first(longitude),
+        .groups = "drop"
+      )
+
+    weekly_summary <- source_filtered_weekly_summary()
+
+    dplyr::full_join(annual_summary, weekly_summary, by = c("year", "iso3")) |>
+      dplyr::mutate(
+        country = dplyr::coalesce(country_annual, country_weekly),
+        difference_annual_vs_weekly = annual_cases - weekly_sum_available,
+        consistency_status = create_consistency_status(annual_cases, weekly_sum_available)
+      ) |>
+      dplyr::select(
+        country,
+        iso3,
+        year,
+        annual_cases,
+        reported_deaths,
+        source,
+        week_max_available,
+        weekly_sum_available,
+        difference_annual_vs_weekly,
+        consistency_status,
+        last_notified_ew,
+        latitude,
+        longitude
+      ) |>
+      dplyr::arrange(year, country)
+  })
+
   language_choices <- c("Español" = "es", "English" = "en")
 
   localize_table_columns <- function(data, labels) {
@@ -186,6 +322,8 @@ server <- function(input, output, session) {
       dplyr::transmute(
         country = country,
         year = year,
+        source = source,
+        last_notified_ew = last_notified_ew,
         annual_cases = annual_cases,
         reported_deaths = reported_deaths
       )
@@ -195,6 +333,8 @@ server <- function(input, output, session) {
     c(
       tr("table_country"),
       tr("table_year"),
+      tr("table_source"),
+      tr("table_last_notified_ew"),
       tr("table_annual_cases"),
       tr("table_reported_deaths")
     )
@@ -326,6 +466,28 @@ server <- function(input, output, session) {
       ),
       server = TRUE
     )
+
+    source_choices_current <- source_choices()
+    local_selected_sources <- input$sources %||% source_choices_current
+    local_selected_sources <- intersect(local_selected_sources, source_choices_current)
+    if (length(local_selected_sources) == 0) {
+      local_selected_sources <- source_choices_current
+    }
+
+    if (!identical(source_choices_current, input$sources) || !identical(local_selected_sources, input$sources)) {
+      shiny::updateSelectizeInput(
+        session = session,
+        inputId = "sources",
+        label = translate_text("filter_source_label", lang),
+        choices = source_choices_current,
+        selected = local_selected_sources,
+        options = list(
+          plugins = list("remove_button"),
+          placeholder = translate_text("filter_source_placeholder", lang)
+        ),
+        server = TRUE
+      )
+    }
 
     shiny::updateSliderInput(
       session = session,

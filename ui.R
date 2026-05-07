@@ -1,6 +1,47 @@
 # =========================================================
 # UI: layout, controles y contenedores visuales
 # =========================================================
+# ==============================================================================
+# 1. DECLARACIÓN EXPLÍCITA PARA SHINYAPPS.IO (No borrar)
+# ==============================================================================
+# Estas líneas permiten que el servidor identifique e instale las dependencias.
+library(shiny)
+library(bslib)
+library(tidyverse)
+library(readxl)
+library(janitor)
+library(DT)
+library(plotly)
+library(leaflet)
+library(sf)
+library(rnaturalearth)
+library(rnaturalearthdata)
+library(scales)
+library(htmltools)
+
+# ==============================================================================
+# 2. VALIDACIÓN DE SEGURIDAD (Opcional, pero recomendada para local)
+# ==============================================================================
+required_packages <- c(
+  "shiny", "bslib", "tidyverse", "readxl", "janitor", "DT",
+  "plotly", "leaflet", "sf", "rnaturalearth", "rnaturalearthdata",
+  "scales", "htmltools"
+)
+
+missing_packages <- required_packages[
+  !vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)
+]
+
+if (length(missing_packages) > 0) {
+  stop(
+    paste0(
+      "Faltan paquetes requeridos: ",
+      paste(missing_packages, collapse = ", "),
+      ". Instalalos antes de ejecutar la app."
+    ),
+    call. = FALSE
+  )
+}
 
 initial_years <- if (length(app_data$year_choices) > 0) {
   max(app_data$year_choices)
@@ -81,6 +122,17 @@ ui <- bslib::page_fluid(
         options = list(
           plugins = list("remove_button"),
           placeholder = translate_text("filter_country_placeholder", "es")
+        )
+      ),
+      shiny::selectizeInput(
+        inputId = "sources",
+        label = translate_text("filter_source_label", "es"),
+        choices = sort(unique(na.omit(app_data$weekly_data$source))),
+        selected = sort(unique(na.omit(app_data$weekly_data$source))),
+        multiple = TRUE,
+        options = list(
+          plugins = list("remove_button"),
+          placeholder = translate_text("filter_source_placeholder", "es")
         )
       ),
       shiny::sliderInput(
